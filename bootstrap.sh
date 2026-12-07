@@ -104,6 +104,7 @@ gh --version >/dev/null || fail 'GitHub CLI is unavailable.'
 step 4 'Your personal GitHub account'
 printf 'Use your own GitHub account in the browser. Create one at https://github.com/signup if needed.\n'
 printf 'Accept your Dream-Technologies invitation at https://github.com/notifications.\n'
+printf 'Then sign in to Dream single sign-on with your Dream Google account at https://github.com/orgs/Dream-Technologies/sso.\n'
 printf 'GitHub CLI will display a code; copy it and follow its browser sign-in prompts.\n'
 pause
 if ! gh auth status --hostname github.com >/dev/null 2>&1; then
@@ -140,8 +141,12 @@ for repo in "${repos[@]}"; do
     valid_clone "$destination" "$repo" ||
       fail "$destination already exists and is not the matching repository. Move it to a safe location yourself, then rerun."
   fi
-  gh repo view "Dream-Technologies/$repo" --json nameWithOwner >/dev/null 2>&1 ||
-    fail "No access to Dream-Technologies/$repo. Accept your GitHub organization invitation and ask your onboarding contact for repository access, then rerun."
+  if ! access_error=$(gh repo view "Dream-Technologies/$repo" --json nameWithOwner 2>&1 >/dev/null); then
+    case "$access_error" in
+      *SAML*) fail "GitHub CLI is not authorized for Dream-Technologies single sign-on. Run gh auth logout --hostname github.com, sign in at https://github.com/orgs/Dream-Technologies/sso with your Dream Google account, then rerun and click Authorize next to Dream-Technologies if GitHub asks." ;;
+      *) fail "No access to Dream-Technologies/$repo. Accept your GitHub organization invitation and ask your onboarding contact for repository access, then rerun." ;;
+    esac
+  fi
 done
 mkdir -p "$HOME/dream" || fail 'Could not create ~/dream.'
 for repo in "${repos[@]}"; do
